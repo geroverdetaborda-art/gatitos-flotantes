@@ -1,3 +1,4 @@
+<!doctype html><html lang="es"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gatitos Flotantes</title>
@@ -131,6 +132,7 @@
     h1 .float, .chip.low { animation: none; }
   }
 </style>
+</head><body>
 
 <div id="stage"><canvas id="c"></canvas></div>
 
@@ -154,7 +156,7 @@
       <li><span class="em">🎈</span><div><b>Tirá atún a los globos</b>El gatito baja suavecito y suma. Cada rescate te devuelve 2 atunes.</div></li>
       <li><span class="em">💔</span><div><b>Que no se escapen</b>Si un gatito cruza el borde de arriba, perdés un corazón.</div></li>
       <li><span class="em">🥒</span><div><b>Esquivá los pepinos</b>Caen del cielo. Tocarlos duele (sos un gato, es así).</div></li>
-      <li><span class="em">🐕</span><div><b>Perros: sobornalos</b>Corren hacia vos. Un atún en el hocico y se van felices.</div></li>
+      <li><span class="em">🐕</span><div><b>Perros: sobornalos</b>Caen en paracaídas y corren hacia vos. Un atún en el hocico y se van felices.</div></li>
       <li><span class="em">🥫</span><div><b>Juntá latas</b>Caen cada tanto. Pasá por debajo: +4 atunes.</div></li>
       <li><span class="em">✨</span><div><b>Cada 12 rescates</b>recuperás un corazón. Cada minuto, todo se acelera.</div></li>
     </ul>
@@ -291,17 +293,21 @@
   }
 
   // ---------- actions ----------
+  const G = 520; // gravedad del atún (px/s²)
+  // velocidad inicial para que el atún pase exactamente por (tx, ty) bajo gravedad G
+  function aimVel(tx, ty) {
+    const ox = S.px, oy = GROUND - 34;
+    const dx = tx - ox, dy = ty - oy;
+    const T = Math.min(0.95, Math.max(0.28, Math.hypot(dx, dy) / 640));
+    return { ox, oy, vx: dx / T, vy: dy / T - G * T / 2, T };
+  }
   function throwTuna(tx, ty) {
     if (S.cd > 0) return;
     if (S.tuna <= 0) { S.cd = 0.25; popText(S.px, GROUND - 80, 'sin atún 😿', '#ffcf5c'); return; }
-    const ox = S.px, oy = GROUND - 34;
-    if (tx == null) { if (mouse.active) { tx = mouse.x; ty = mouse.y; } else { tx = ox + S.facing * 90; ty = oy - 320; } }
-    let dx = tx - ox, dy = ty - oy;
-    if (dy > -40) dy = -40; // always throw at least a bit upward
-    const len = Math.hypot(dx, dy) || 1;
-    const sp = 640;
-    S.tunas.push({ x: ox, y: oy, vx: dx / len * sp, vy: dy / len * sp, rot: 0 });
-    S.tuna--; S.cd = 0.2; S.facing = dx < 0 ? -1 : 1;
+    if (tx == null) { if (mouse.active) { tx = mouse.x; ty = mouse.y; } else { tx = S.px + S.facing * 90; ty = GROUND - 354; } }
+    const a = aimVel(tx, ty);
+    S.tunas.push({ x: a.ox, y: a.oy, vx: a.vx, vy: a.vy, rot: 0 });
+    S.tuna--; S.cd = 0.2; S.facing = tx < a.ox ? -1 : 1;
     updateHud();
   }
 
@@ -375,7 +381,7 @@
     const sp = S.spawn;
     sp.kit -= dt; if (sp.kit <= 0) { spawnKitten(); sp.kit = Math.max(0.75, 2.4 / diff + rand(-0.2, 0.3)); }
     sp.cuke -= dt; if (sp.cuke <= 0) { S.cukes.push({ x: rand(30, W - 30), y: -40, vy: rand(90, 150) * Math.min(diff, 2.5), rot: rand(0, 6), vr: rand(-3, 3) }); sp.cuke = Math.max(0.55, 3.2 / diff + rand(-0.3, 0.4)); }
-    sp.dog -= dt; if (sp.dog <= 0) { const dir = Math.random() < 0.5 ? 1 : -1; S.dogs.push({ x: dir > 0 ? -50 : W + 50, dir, v: rand(70, 110) * Math.min(diff, 2.2), fed: 0, bounce: 0 }); sp.dog = Math.max(3.2, 10 / diff + rand(-1, 1.5)); }
+    sp.dog -= dt; if (sp.dog <= 0) { S.dogs.push({ x: rand(40, W - 40), y: -50, vy: rand(55, 80), sway: rand(0, 6), dir: 0, v: rand(70, 110) * Math.min(diff, 2.2), fed: 0, bounce: 0 }); sp.dog = Math.max(3.2, 10 / diff + rand(-1, 1.5)); }
     sp.can -= dt; if (sp.can <= 0) { S.cans.push({ x: rand(40, W - 40), y: -40, vy: rand(80, 120), rot: 0 }); sp.can = rand(6, 11); }
 
     // kittens float
@@ -388,7 +394,7 @@
     }
 
     // tunas
-    for (const tu of S.tunas) { tu.vy += 520 * dt; tu.x += tu.vx * dt; tu.y += tu.vy * dt; tu.rot += 9 * dt; }
+    for (const tu of S.tunas) { tu.vy += G * dt; tu.x += tu.vx * dt; tu.y += tu.vy * dt; tu.rot += 9 * dt; }
     for (let i = S.tunas.length - 1; i >= 0; i--) {
       const tu = S.tunas[i]; let hit = false;
       for (let j = S.kittens.length - 1; j >= 0 && !hit; j--) {
@@ -396,7 +402,7 @@
         if (Math.hypot(tu.x - k.x, tu.y - (k.y - 18)) < 38) { rescue(k); S.kittens.splice(j, 1); hit = true; }
       }
       for (const d of S.dogs) {
-        if (!hit && !d.fed && Math.hypot(tu.x - d.x, tu.y - (GROUND - 24)) < 34) { d.fed = 1; d.dir *= -1; d.v = 240; popText(d.x, GROUND - 70, '😋 gracias', '#ffcf5c'); hit = true; }
+        if (!hit && !d.fed && Math.hypot(tu.x - d.x, tu.y - d.y) < 34) { d.fed = 1; d.dir *= -1; d.v = 240; popText(d.x, GROUND - 70, '😋 gracias', '#ffcf5c'); hit = true; }
       }
       if (hit || tu.y > GROUND + 10 || tu.x < -40 || tu.x > W + 40) S.tunas.splice(i, 1);
     }
@@ -416,7 +422,9 @@
 
     // dogs
     for (let i = S.dogs.length - 1; i >= 0; i--) {
-      const d = S.dogs[i]; d.x += d.dir * d.v * dt; d.bounce += dt * 12;
+      const d = S.dogs[i];
+      if (d.y < GROUND - 24) { d.y += d.vy * dt; d.sway += dt * 2; d.x += Math.sin(d.sway) * 22 * dt; if (d.y >= GROUND - 24) { d.y = GROUND - 24; d.dir = S.px > d.x ? 1 : -1; burst(d.x, GROUND - 6, '#c9a27a', 5); } continue; }
+      d.x += d.dir * d.v * dt; d.bounce += dt * 12;
       if (!d.fed && Math.abs(d.x - S.px) < 30) { hurt('Un perro te alcanzó en el tejado'); d.dir *= -1; d.fed = 2; d.v = 200; }
       if (d.x < -80 || d.x > W + 80) S.dogs.splice(i, 1);
     }
@@ -503,7 +511,10 @@
     // aim hint (mouse only)
     if (mouse.active && S.tuna > 0) {
       ctx.strokeStyle = 'rgba(255,241,214,0.18)'; ctx.setLineDash([3, 7]); ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(S.px, GROUND - 34); ctx.lineTo(mouse.x, mouse.y); ctx.stroke(); ctx.setLineDash([]);
+      const a = aimVel(mouse.x, mouse.y);
+      ctx.beginPath(); ctx.moveTo(a.ox, a.oy);
+      for (let t = 0.03; t <= a.T * 1.4; t += 0.03) { const y = a.oy + a.vy * t + G * t * t / 2; if (y > GROUND) break; ctx.lineTo(a.ox + a.vx * t, y); }
+      ctx.stroke(); ctx.setLineDash([]);
     }
   }
 
@@ -521,7 +532,7 @@
     for (const f of S.fallers) { emoji('🪂', f.x, f.y - 30, 26); emoji(f.face, f.x, f.y, 26, Math.sin(f.sway) * 0.15); }
     for (const c of S.cans) emoji('🥫', c.x, c.y, 30, Math.sin(c.rot) * 0.3);
     for (const c of S.cukes) emoji('🥒', c.x, c.y, 32, c.rot);
-    for (const d of S.dogs) emoji(d.fed ? '🐕‍🦺' : '🐕', d.x, GROUND - 24 + Math.abs(Math.sin(d.bounce)) * -4, 40, 0, d.dir > 0 ? -1 : 1);
+    for (const d of S.dogs) { if (d.y < GROUND - 24) emoji('🪂', d.x, d.y - 34, 30, Math.sin(d.sway) * 0.15); emoji(d.fed ? '🐕‍🦺' : '🐕', d.x, d.y + Math.abs(Math.sin(d.bounce)) * -4, 40, 0, d.dir > 0 ? -1 : 1); }
     for (const tu of S.tunas) emoji('🐟', tu.x, tu.y, 26, tu.rot);
     drawPlayer(t);
     for (const p of S.parts) {
@@ -547,3 +558,4 @@
   requestAnimationFrame(frame);
 })();
 </script>
+</body></html>
